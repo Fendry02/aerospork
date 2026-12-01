@@ -172,7 +172,10 @@ final class MacWindow: Window {
     @MainActor override var isMacosMinimized: Bool { get async throws { try await macApp.isMacosNativeMinimized(windowId) == true } }
     @MainActor override func macosNativeState() async throws -> (fullscreen: Bool, minimized: Bool) {
         // Unanswered is not "neither": see `nativeStateTheTreeRecords`.
-        try await macApp.macosNativeState(windowId) ?? nativeStateTheTreeRecords(for: self)
+        let state = try await macApp.macosNativeState(windowId) ?? nativeStateTheTreeRecords(for: self)
+        // Nor is what an app says behind the lock screen: every window reads as "neither" there.
+        let recorded = nativeStateTheTreeRecords(for: self)
+        return state != recorded && LockScreen.isShowing ? recorded : state
     }
 
     @MainActor

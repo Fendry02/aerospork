@@ -578,7 +578,8 @@ final class MacApp: AbstractApp {
                     // 1s `axMessagingTimeout` used to be treated as closed. See issue #39.
                     let destroyed = $0.value.ax.isDestroyed()
                     timedOut = isAxTimeout(since: start)
-                    return !destroyed
+                    // After the read, and only for a window about to go: see `LockScreen`.
+                    return !destroyed || LockScreen.isShowing
                 }
             }
 
@@ -737,7 +738,9 @@ private class AxWindow {
     static func new(windowId: UInt32, _ ax: AXUIElement, _ observer: AXObserver) -> AxWindow? {
         _ = AXUIElementSetMessagingTimeout(ax, axMessagingTimeout)
         let keys = [kAXUIElementDestroyedNotification, kAXWindowDeminiaturizedNotification, kAXWindowMiniaturizedNotification, kAXMovedNotification, kAXResizedNotification]
-        return AxSubscription.subscribe(observer, ax, keys).map { AxWindow(windowId: windowId, ax, $0) }
+        return AxSubscription.subscribe(observer, ax, keys) { error in
+            Task { @MainActor in WindowLossDiagnostics.noteSubscribeError(windowId, error) }
+        }.map { AxWindow(windowId: windowId, ax, $0) }
     }
 }
 

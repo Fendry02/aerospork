@@ -89,6 +89,8 @@ One line each, the rest:
 - Refresh: fixed 50 ms debounce, at most one running and one waiting. An event never cancels a running refresh,
   a session does. Sessions go one at a time through `sessionGate` and none awaits another. A session past the
   10 s deadline stops holding refreshes back. `RefreshSchedulerTest`.
+- A window is collected only if `LockScreen.isShowing` is false, read after the AX answer. A leftover AX
+  registration (`.notificationAlreadyRegistered`) never refuses a window. `LockScreenTest`.
 - `MacApp.setFrame` skips writes when the frame already matches. `AxWriteTest`.
 - Monitor matching checks `uuid` first. DisplayLink has no EDID, so `uuid` is the only pin. Sizes are points.
   `MonitorFingerprintTest`.

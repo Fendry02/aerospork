@@ -19,7 +19,13 @@ enum WindowLossDiagnostics {
     private static var lost: [UInt32: (bundleId: String, at: Date)] = [:]
 
     static var lostWindowIdsForTests: Set<UInt32> { Set(lost.keys) }
-    static func resetForTests() { lost = [:] }
+    static func resetForTests() {
+        lost = [:]
+        subscribeErrors = [:]
+    }
+
+    /// Errors already recorded for each lost window: a window refused once is refused on every refresh.
+    private(set) static var subscribeErrors: [UInt32: Set<Int32>] = [:]
 
     /// From `refresh()`, with every window it is about to collect in this pass.
     static func noteCollected(
@@ -49,6 +55,16 @@ enum WindowLossDiagnostics {
         }
         // Bounded: an entry a day old is a window that really closed.
         lost = lost.filter { now.timeIntervalSince($0.value.at) < 24 * 60 * 60 }
+        subscribeErrors = subscribeErrors.filter { lost[$0.key] != nil }
+    }
+
+    /// From `AxWindow.new`, when subscribing to a window failed, even if a second attempt worked. A
+    /// window that can't be subscribed to is never registered. Only lost windows, each error once.
+    static func noteSubscribeError(_ windowId: UInt32, _ error: AXError) {
+        guard let entry = lost[windowId], subscribeErrors[windowId, default: []].insert(error.rawValue).inserted else { return }
+        AppLog.session.notice(
+            "subscribing to lost window \(windowId, privacy: .public) (\(entry.bundleId, privacy: .public)) failed with AXError \(error.rawValue, privacy: .public)",
+        )
     }
 
     /// From the end of `refresh()`. Free when nothing was lost.
@@ -56,6 +72,7 @@ enum WindowLossDiagnostics {
         if lost.isEmpty { return }
         for (windowId, entry) in lost where MacWindow.allWindowsMap[windowId] != nil {
             lost.removeValue(forKey: windowId)
+            subscribeErrors.removeValue(forKey: windowId)
             AppLog.session.notice(
                 "window \(windowId, privacy: .public) (\(entry.bundleId, privacy: .public)) is back after \(Int(Date.now.timeIntervalSince(entry.at)), privacy: .public)s",
             )

@@ -7,6 +7,8 @@ import Common
 /// becomes nil, etc.) which tricks AeroSpork into thinking that all windows were closed.
 /// That's why every time a window dies AeroSpork caches the "entire world" (unless window is already presented in the cache)
 /// so that once the screen is unlocked, AeroSpork could restore windows to where they were
+///
+/// `LockScreen` keeps it from coming to that, as long as macOS says when its lock screen is up
 @MainActor private var closedWindowsCache = FrozenWorld(workspaces: [], monitors: [])
 
 struct FrozenMonitor: Sendable {

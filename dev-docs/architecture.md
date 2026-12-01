@@ -296,6 +296,23 @@ ever ran again: windows lost during sleep never came back, and workspace switche
 active and when the screen is unlocked, then again 2 s and 6 s later, because apps can take seconds
 to answer Accessibility after a wake.
 
+**Rule.** A refresh collects a window only when `LockScreen.isShowing` is false, and reads that state
+after the Accessibility answer, never before. While it is true, `MacWindow.macosNativeState` reports
+what the tree records. **Reason.** When the display goes to sleep, macOS raises the shield of the lock
+screen, and apps answer as if they had no windows. It posts `com.apple.screenIsLocked` only 70 to
+220 ms later, and the frontmost app can still be the app of the user. A refresh in that gap collected
+every window. `LockScreen` reads a state that loginwindow keeps in notifyd, so no notification can be
+late or missed. The name of the state is not documented: if macOS drops it, the state reads as false.
+**Test.** `LockScreenTest`.
+
+**Rule.** `addAxNotification` treats `.notificationAlreadyRegistered` as recoverable: it removes the
+registration, adds it again, and keeps the old one if that fails with the same error. Any other error
+is a failure. **Reason.** Each app has one observer for its whole life, and a registration can outlive
+its `AxSubscription`. A window that cannot be subscribed to is never registered, so a registration
+left behind refuses a live window on every refresh. This is the likely reason that windows lost to a
+lock were listed on every refresh and never registered again. The error itself was not recorded, so
+`WindowLossDiagnostics` now records it. **Test.** `LockScreenTest`.
+
 **Rule.** `MacApp.setFrame` skips the Accessibility writes when a window already has the target
 frame. **Reason.** Each write costs a round trip to the app, and a redundant write redraws the frame
 buffer, which is slow over DisplayLink and USB. **Test.** `AxWriteTest`.
@@ -502,8 +519,9 @@ keeps every record.
 `WindowLossDiagnostics` (`util/WindowLossDiagnostics.swift`) writes to `session` for one bug: live
 windows collected together, typically when the display sleeps and the screen locks, and not detected
 again. It records a refresh that collects two or more windows (what each app listed, which apps timed
-out, the frontmost app), each of those windows when it comes back, and a summary 10 s after a wake or
-an unlock. One window closing records nothing. **Test.** `WindowLossDiagnosticsTest`.
+out, the frontmost app), each error from subscribing to one of those windows again (once), each of
+those windows when it comes back, and a summary 10 s after a wake or an unlock. One window closing
+records nothing. **Test.** `WindowLossDiagnosticsTest`, `LockScreenTest`.
 
 **`debugLog`** (`Common/util/commonUtil.swift`) is the verbose trace. It writes at `.debug`, which the
 unified log does not keep, so the records exist only for a `log stream` that is already running. It
